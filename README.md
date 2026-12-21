@@ -1,29 +1,29 @@
 # WFAPP DFIR AIEngine
 
-Moteur d'investigation **DFIR (Digital Forensics & Incident Response)** autonome et distribué, propulsé par **DuckDB** et n'importe quel LLM compatible OpenAI (**Ollama**, **vLLM**, **LM Studio**, **LiteLLM**, **OpenAI**, **Gemini**, etc.).
+Standalone and distributed **DFIR (Digital Forensics & Incident Response)** investigation engine powered by **DuckDB** and any OpenAI-compatible LLM (**Ollama**, **vLLM**, **LM Studio**, **LiteLLM**, **OpenAI**, **Gemini**, etc.).
 
-`AIEngine` n'a **aucune dépendance sur `APPEngine`, `api` ou `frontend`**. Il peut tourner seul sur un poste d'analyste ou sur un serveur GPU déporté accédant aux résultats parsés via un partage réseau (NFS / SMB).
-
----
-
-## Fonctionnalités clés
-
-- **Multi-OS DFIR** : analyse les artefacts parsés Windows (**ORC / KAPE / OGRE**) et Linux (**UAC**).
-- **Double format d'entrée** : exploite en priorité `parsed/parsed_for_ia/` (`schema_catalog.json`, `host_summary.json`, `high_signal_timeline.jsonl`, `timeline_buckets.json`, `artifacts/*.jsonl`, `bulk/*.jsonl`) avec repli transparent sur `parsed/parsed_for_human/*.csv` et `parsed/timeline/*.csv`.
-- **Pipeline multi-agent en 3 étapes** (`agents.py`) :
-  1. **4 agents spécialisés en parallèle** (`LLM_FAST_MODEL`) : *Triage & Context*, *Persistence & Privileges*, *Execution & User Activity*, *Auth & Network*.
-  2. **Timeline Pivot Agent** : corrélation temporelle et recherche d'IOCs autour des événements marquants.
-  3. **Lead DFIR Incident Commander** (`LLM_MODEL`) : synthèse structurée avec verdict, chronologie corrélée, mapping MITRE ATT&CK et recommandations dans `parsed/ai_report/dfir_ai_report.md` et `dfir_ai_report.json`.
-- **4 interfaces d'utilisation** :
-  - Serveur HTTP autonome (`server.py`) combinant **Mini Web UI**, **API OpenAI-compatible** et **MCP HTTP / OpenAPI Tools**
-  - Serveur **MCP stdio** (`mcp_server.py`) pour Claude Desktop, Cursor, Antigravity, etc.
-  - **CLI terminal** directe (`cli.py`) sans serveur Web ni Redis
-  - **Worker Celery** distribué (`tasks.py`) pour intégration avec le Redis du serveur WFAPP principal
-- **Zéro dépendance lourde** : le serveur HTTP, le client LLM et le pont MCP utilisent uniquement la bibliothèque standard Python (seul `duckdb` est recommandé pour les requêtes SQL analytiques).
+`AIEngine` has **zero dependency on `APPEngine`, `api`, or `frontend`**. It can run standalone on an analyst workstation or on a remote GPU server accessing parsed artifacts over a network share (NFS / SMB).
 
 ---
 
-## Architecture du pipeline
+## Key Features
+
+- **Multi-OS DFIR**: Analyzes parsed Windows (**ORC / KAPE / OGRE**) and Linux (**UAC**) forensic artifacts.
+- **Dual Input Format**: Prioritizes `parsed/parsed_for_ia/` (`schema_catalog.json`, `host_summary.json`, `high_signal_timeline.jsonl`, `timeline_buckets.json`, `artifacts/*.jsonl`, `bulk/*.jsonl`) with transparent fallback to `parsed/parsed_for_human/*.csv` and `parsed/timeline/*.csv`.
+- **3-Stage Multi-Agent Pipeline** (`agents.py`):
+  1. **4 Specialist Agents in Parallel** (`LLM_FAST_MODEL`): *Triage & Context*, *Persistence & Privileges*, *Execution & User Activity*, and *Auth & Network*.
+  2. **Timeline Pivot Agent**: Correlates timestamps and searches IOCs around key findings.
+  3. **Lead DFIR Incident Commander** (`LLM_MODEL`): Synthesizes a structured report with verdict, correlated timeline, MITRE ATT&CK mapping, and remediation steps in `parsed/ai_report/dfir_ai_report.md` and `dfir_ai_report.json`.
+- **4 Usage Interfaces**:
+  - Standalone HTTP server (`server.py`) combining **Mini Web UI**, **OpenAI-compatible API**, and **MCP HTTP / OpenAPI Tools**
+  - **MCP stdio** server (`mcp_server.py`) for Claude Desktop, Cursor, Antigravity, etc.
+  - Direct **Terminal CLI** (`cli.py`) without any web server or Redis
+  - Distributed **Celery Worker** (`tasks.py`) connected to the main WFAPP server's Redis
+- **Minimal Dependencies**: The HTTP server, LLM client, and MCP bridge use only the Python standard library (only `duckdb` is recommended for analytical SQL queries).
+
+---
+
+## Pipeline Architecture
 
 ```text
                 ┌──────────────────┐
@@ -34,7 +34,7 @@ Moteur d'investigation **DFIR (Digital Forensics & Incident Response)** autonome
                          │
                          ▼
                  ┌───────────────┐
-                 │  DfirToolbox  │  (DuckDB / JSONL / CSV en lecture seule)
+                 │  DfirToolbox  │  (Read-only DuckDB / JSONL / CSV)
                  └───────┬───────┘
                          │
      ┌───────────────────┼───────────────────┬───────────────────┐
@@ -57,28 +57,28 @@ Moteur d'investigation **DFIR (Digital Forensics & Incident Response)** autonome
 
 ---
 
-## Démarrage rapide
+## Quick Start
 
-### 1. Avec Docker Compose (recommandé)
+### 1. With Docker Compose (Recommended)
 
 ```bash
 cp .env.example .env
-# Renseigner SHARE_PATH, LLM_BASE_URL, LLM_MODEL (et LLM_FAST_MODEL) dans .env
+# Configure SHARE_PATH, LLM_BASE_URL, LLM_MODEL (and LLM_FAST_MODEL) in .env
 
 docker compose -f docker-compose.standalone.yml up -d --build ai_server
 ```
 
-L'interface Web, l'endpoint OpenAI et le serveur MCP/OpenAPI sont alors accessibles sur `http://<IP_SERVEUR>:8090`.
+The Web UI, OpenAI-compatible API, and MCP/OpenAPI endpoints will be available at `http://<SERVER_IP>:8090`.
 
-### 2. Directement en Python (sans Docker)
+### 2. Directly with Python (No Docker)
 
-Prérequis : Python 3.10+ (`duckdb` recommandé ; `celery` et `redis` uniquement nécessaires pour le mode worker).
+Prerequisites: Python 3.10+ (`duckdb` recommended; `celery` and `redis` are only required for worker mode).
 
 ```bash
-# Pour le serveur standalone, la CLI et MCP :
+# For the standalone server, CLI, and MCP:
 pip install duckdb
 
-# Ou pour inclure aussi le worker Celery :
+# Or include Celery worker dependencies:
 pip install -r requirements.txt
 
 cp .env.example .env
@@ -89,87 +89,87 @@ python3 server.py --share /mnt/wfapp_share --port 8090 --mode all
 
 ## Configuration (`.env`)
 
-| Variable | Défaut | Description |
+| Variable | Default | Description |
 | :--- | :--- | :--- |
-| `SHARE_PATH` | `./shared_files` | Chemin hôte monté dans Docker contenant `<share>/work/<case>/<machine>/parsed/...` (utilisé aussi en local). |
-| `SHARED_FOLDER_PATH` | *(auto)* | Surcharge explicite du chemin du partage (prioritaire sur `SHARE_PATH` en exécution Python locale). |
-| `LLM_BASE_URL` | `http://host.docker.internal:11434/v1` | URL de base d'une API compatible OpenAI (Ollama, vLLM, LM Studio, LiteLLM, OpenAI, etc.). |
-| `LLM_API_KEY` | `ollama` | Clé API transmise en `Bearer` au fournisseur LLM. |
-| `LLM_MODEL` | *(requis)* | Modèle principal utilisé pour le chat interactif et la synthèse finale du rapport. |
-| `LLM_FAST_MODEL` | `LLM_MODEL` | Modèle léger/rapide utilisé par les agents spécialistes (Étape 1 & 2) et les méta-tâches Open WebUI. |
-| `LLM_TIMEOUT` | `300` (Docker) / `120` (code) | Timeout HTTP (en secondes) par requête vers le LLM. |
-| `AI_SERVER_HOST` | `0.0.0.0` | Adresse d'écoute de `server.py`. |
-| `AI_SERVER_PORT` | `8090` | Port HTTP exposé par `server.py` / `ai_server`. |
-| `AI_SERVER_MODE` | `all` | Interfaces activées : `all` ou sous-ensemble séparé par des virgules parmi `webui,openai,mcp`. |
-| `AI_SERVER_API_KEY` | *(vide)* | Jeton Bearer optionnel pour protéger les endpoints HTTP (laisser vide sur réseau de confiance). |
-| `AI_DEFAULT_MACHINE` | *(vide)* | Cible `<case>/<machine>` par défaut si le client MCP/OpenAI n'en précise pas. |
-| `CELERY_BROKER_URL` | `redis://redis:6379/0` | URL Redis du broker Celery (uniquement pour `--profile worker`). |
-| `CELERY_RESULT_BACKEND` | `redis://redis:6379/0` | URL Redis du backend de résultats Celery (uniquement pour `--profile worker`). |
+| `SHARE_PATH` | `./shared_files` | Host path mounted into Docker containing `<share>/work/<case>/<machine>/parsed/...` (also used as fallback locally). |
+| `SHARED_FOLDER_PATH` | *(auto)* | Explicit share path override (takes precedence over `SHARE_PATH` when running Python locally). |
+| `LLM_BASE_URL` | `http://host.docker.internal:11434/v1` | Base URL for an OpenAI-compatible API (Ollama, vLLM, LM Studio, LiteLLM, OpenAI, etc.). |
+| `LLM_API_KEY` | `ollama` | API key sent as a `Bearer` token to the LLM provider. |
+| `LLM_MODEL` | *(required)* | Primary model used for interactive chat and final report synthesis. |
+| `LLM_FAST_MODEL` | `LLM_MODEL` | Lightweight/fast model used by specialist agents (Stages 1 & 2) and Open WebUI meta-tasks. |
+| `LLM_TIMEOUT` | `300` (Docker) / `120` (code) | HTTP request timeout (in seconds) per LLM call. |
+| `AI_SERVER_HOST` | `0.0.0.0` | Bind address for `server.py`. |
+| `AI_SERVER_PORT` | `8090` | HTTP port exposed by `server.py` / `ai_server`. |
+| `AI_SERVER_MODE` | `all` | Enabled interfaces: `all` or any comma-separated subset of `webui,openai,mcp`. |
+| `AI_SERVER_API_KEY` | *(empty)* | Optional Bearer token to protect HTTP endpoints (leave empty on trusted LAN). |
+| `AI_DEFAULT_MACHINE` | *(empty)* | Default `<case>/<machine>` target when an MCP/OpenAI client omits one. |
+| `CELERY_BROKER_URL` | `redis://redis:6379/0` | Celery broker Redis URL (only for `--profile worker`). |
+| `CELERY_RESULT_BACKEND` | `redis://redis:6379/0` | Celery result backend Redis URL (only for `--profile worker`). |
 
 ---
 
-## Modes d'utilisation
+## Usage Modes
 
-### 1. Serveur HTTP autonome (`server.py`)
+### 1. Standalone HTTP Server (`server.py`)
 
-Activez tout ou partie des interfaces via `AI_SERVER_MODE` ou `--mode` (`all`, `webui`, `openai`, `mcp`) :
+Enable all or selected interfaces via `AI_SERVER_MODE` or `--mode` (`all`, `webui`, `openai`, `mcp`):
 
 ```bash
 python3 server.py --share /mnt/wfapp_share --port 8090 --mode webui,openai
 ```
 
-#### A. Mini Web UI autonome (`webui`)
-Ouvrez **`http://<IP_SERVEUR>:8090/`** :
-- Découverte automatique des couples `<case>/<machine>` sur le partage
-- Chat interactif DFIR avec affichage des outils DuckDB invoqués
-- Lancement et suivi du rapport multi-agent + téléchargement de `dfir_ai_report.md`
+#### A. Standalone Mini Web UI (`webui`)
+Open **`http://<SERVER_IP>:8090/`**:
+- Automatic discovery of `<case>/<machine>` targets on the share
+- Interactive DFIR chat displaying which DuckDB tools were invoked
+- Launch and track multi-agent investigations + download `dfir_ai_report.md`
 
-#### B. Endpoint OpenAI-compatible (`openai`)
-Compatible avec **Open WebUI**, **LibreChat**, **AnythingLLM**, etc. :
-- **Base URL :** `http://<IP_SERVEUR>:8090/v1`
-- **API Key :** `dummy` (ou votre `AI_SERVER_API_KEY` s'il est défini)
-- Chaque machine parsée sur le partage est exposée comme un modèle sélectionnable : `dfir/<case>/<machine>`.
-- Supporte le streaming SSE (`stream: true`) et redirige automatiquement les méta-prompts Open WebUI (`### Task:...`) vers `LLM_FAST_MODEL` sans déclencher de boucle d'outils.
+#### B. OpenAI-Compatible Endpoint (`openai`)
+Compatible with **Open WebUI**, **LibreChat**, **AnythingLLM**, etc.:
+- **Base URL:** `http://<SERVER_IP>:8090/v1`
+- **API Key:** `dummy` (or your `AI_SERVER_API_KEY` if configured)
+- Each parsed machine on the share is exposed as a selectable model: `dfir/<case>/<machine>`.
+- Supports SSE streaming (`stream: true`) and routes Open WebUI meta-prompts (`### Task:...`) directly to `LLM_FAST_MODEL` without triggering DFIR tool loops.
 
-#### C. Serveur MCP HTTP & OpenAPI Tools (`mcp`)
-- **Open WebUI External Tools (OpenAPI 3.1) :** `http://<IP_SERVEUR>:8090/openapi.json`
-- **MCP HTTP (JSON-RPC 2.0) :** `POST http://<IP_SERVEUR>:8090/mcp`
-- **Appels directs d'outils :** `POST http://<IP_SERVEUR>:8090/tools/<tool_name>`
+#### C. MCP HTTP & OpenAPI Tools (`mcp`)
+- **Open WebUI External Tools (OpenAPI 3.1):** `http://<SERVER_IP>:8090/openapi.json`
+- **MCP HTTP (JSON-RPC 2.0):** `POST http://<SERVER_IP>:8090/mcp`
+- **Direct tool execution:** `POST http://<SERVER_IP>:8090/tools/<tool_name>`
 
-#### Référence des endpoints HTTP
+#### HTTP Endpoint Reference
 
-| Méthode | Endpoint | Mode | Description |
+| Method | Endpoint | Mode | Description |
 | :--- | :--- | :--- | :--- |
-| `GET` | `/` | `webui` | Interface Web autonome (`static/index.html`) |
-| `GET` | `/api/health` | *(toujours)* | État du serveur, partage, modes actifs et configuration LLM |
-| `GET` | `/api/cases` | `webui` | Liste des machines parsées découvertes |
-| `POST` | `/api/chat` | `webui` | Tour de chat interactif (`target`, `message`, `history`) |
-| `POST` | `/api/analyze` | `webui` | Lance une analyse multi-agent asynchrone (`target`, `analystPrompt`) |
-| `GET` | `/api/report` | `webui` | Récupère l'état/contenu d'un rapport (`?jobId=...` ou `?target=...`) |
-| `GET` | `/v1/models` | `openai` | Liste les machines au format modèles OpenAI (`dfir/<case>/<machine>`) |
-| `POST` | `/v1/chat/completions` | `openai` | Chat Completions (streaming SSE ou réponse standard) |
-| `POST` | `/mcp` | `mcp` | Point d'entrée JSON-RPC 2.0 MCP (`initialize`, `ping`, `tools/list`, `tools/call`) |
-| `GET` | `/openapi.json` | `mcp` | Spécification OpenAPI 3.1 des outils DFIR |
-| `POST` | `/tools/<tool_name>` | `mcp` | Exécution directe d'un outil DFIR |
+| `GET` | `/` | `webui` | Standalone Web UI (`static/index.html`) |
+| `GET` | `/api/health` | *(always)* | Server status, share path, active modes, and LLM configuration |
+| `GET` | `/api/cases` | `webui` | List discovered parsed machines |
+| `POST` | `/api/chat` | `webui` | Interactive chat turn (`target`, `message`, `history`) |
+| `POST` | `/api/analyze` | `webui` | Queue an asynchronous multi-agent analysis (`target`, `analystPrompt`) |
+| `GET` | `/api/report` | `webui` | Fetch report status/content (`?jobId=...` or `?target=...`) |
+| `GET` | `/v1/models` | `openai` | List machines as OpenAI models (`dfir/<case>/<machine>`) |
+| `POST` | `/v1/chat/completions` | `openai` | Chat completions (SSE streaming or standard JSON response) |
+| `POST` | `/mcp` | `mcp` | MCP JSON-RPC 2.0 endpoint (`initialize`, `ping`, `tools/list`, `tools/call`) |
+| `GET` | `/openapi.json` | `mcp` | OpenAPI 3.1 specification for DFIR tools |
+| `POST` | `/tools/<tool_name>` | `mcp` | Direct DFIR tool execution |
 
 ---
 
-### 2. Serveur MCP stdio (`mcp_server.py`)
+### 2. MCP stdio Server (`mcp_server.py`)
 
-Pour connecter directement un client MCP local (Claude Desktop, Cursor, Antigravity, etc.) :
+Connect directly from local MCP clients (Claude Desktop, Cursor, Antigravity, etc.):
 
 ```bash
 python3 mcp_server.py --share /mnt/wfapp_share
 ```
 
-Exemple de configuration client MCP :
+Example MCP client configuration:
 
 ```json
 {
   "mcpServers": {
     "wfapp-dfir": {
       "command": "python3",
-      "args": ["/chemin/vers/APP_AIEngine/mcp_server.py", "--share", "/mnt/wfapp_share"]
+      "args": ["/path/to/APP_AIEngine/mcp_server.py", "--share", "/mnt/wfapp_share"]
     }
   }
 }
@@ -177,28 +177,28 @@ Exemple de configuration client MCP :
 
 ---
 
-### 3. CLI terminal (`cli.py`)
+### 3. Terminal CLI (`cli.py`)
 
-Permet d'enchaîner diagnostics, explorations et investigations sans serveur HTTP ni Redis :
+Run diagnostics, exploration, and investigations without any HTTP server or Redis:
 
 ```bash
-# Vérifier DuckDB et la connectivité au LLM
+# Verify DuckDB and LLM endpoint connectivity
 python3 cli.py check
 
-# Lister les machines parsées sur le partage (--json pour sortie structurée)
+# List parsed machines on the share (--json for structured output)
 python3 cli.py --share /mnt/wfapp_share list
 
-# Lancer une investigation multi-agent complète (génère dfir_ai_report.md/.json)
-python3 cli.py --share /mnt/wfapp_share analyze <case>/<machine> --prompt "Focus persistance & SSH"
+# Run a full multi-agent investigation (writes dfir_ai_report.md/.json)
+python3 cli.py --share /mnt/wfapp_share analyze <case>/<machine> --prompt "Focus on persistence & SSH"
 
-# Poser une question ponctuelle
-python3 cli.py --share /mnt/wfapp_share ask <case>/<machine> "Quels comptes ont des échecs SSH ?"
+# Ask a single DFIR question
+python3 cli.py --share /mnt/wfapp_share ask <case>/<machine> "Which accounts had SSH failures?"
 
-# Démarrer une session de chat interactive
+# Start an interactive terminal chat session
 python3 cli.py --share /mnt/wfapp_share chat <case>/<machine>
 ```
 
-Avec Docker Compose (`--profile cli`) :
+With Docker Compose (`--profile cli`):
 
 ```bash
 docker compose -f docker-compose.standalone.yml --profile cli run --rm ai_cli list
@@ -206,70 +206,70 @@ docker compose -f docker-compose.standalone.yml --profile cli run --rm ai_cli li
 
 ---
 
-### 4. Worker Celery distribué (`tasks.py`)
+### 4. Distributed Celery Worker (`tasks.py`)
 
-Pour raccorder un serveur GPU distant à la file `ai` du serveur Redis principal de WFAPP :
+Connect a remote GPU worker to the main WFAPP server's Redis `ai` queue:
 
 ```bash
-# Configurer CELERY_BROKER_URL et CELERY_RESULT_BACKEND dans .env
+# Configure CELERY_BROKER_URL and CELERY_RESULT_BACKEND in .env
 docker compose -f docker-compose.standalone.yml --profile worker up -d --build ai_worker
 ```
 
-Tâches exposées sur la queue `ai` :
+Exposed Celery tasks on queue `ai`:
 - `ai.analyze_machine` (`caseName`, `machineFolder`, `analystPrompt`)
 - `ai.chat_machine` (`caseName`, `machineFolder`, `message`, `history`)
 
 ---
 
-## Outils analytiques exposés aux agents & MCP
+## Analytical Tools Exposed to Agents & MCP
 
-| Outil | Description |
+| Tool | Description |
 | :--- | :--- |
-| `list_machines` | *(MCP / OpenAPI)* Liste les dossiers `<case>/<machine>` disponibles sur le partage. |
-| `list_artifacts` | Inventorie les artefacts parsés disponibles (`schema_catalog.json` + résumé `timeline_buckets`, ou CSV fallback). |
-| `get_system_summary` | Retourne le profil hôte, les comptes notables, l'état réseau et les alertes de `host_summary.json`. |
-| `query_csv` | Requête SQL DuckDB en lecture seule (`SELECT`, `WHERE`, `ORDER BY`, `LIMIT`) sur un artefact JSONL ou CSV. |
-| `aggregate_artifact` | Agrégation `GROUP BY` + `COUNT(*) DESC` sur n'importe quelle colonne d'un artefact. |
-| `query_timeline` | Interroge la `high_signal_timeline.jsonl` (ou timeline CSV fallback) par plage horaire, mot-clé ou source. |
-| `search_ioc` | Recherche regex / sous-chaîne insensible à la casse (y compris chemins Windows) sur tous les artefacts. |
+| `list_machines` | *(MCP / OpenAPI)* Lists available `<case>/<machine>` directories on the share. |
+| `list_artifacts` | Lists available parsed artifacts (`schema_catalog.json` + `timeline_buckets` summary, or CSV fallback). |
+| `get_system_summary` | Returns host profile, notable accounts, network state, and highlights from `host_summary.json`. |
+| `query_csv` | Read-only DuckDB SQL query (`SELECT`, `WHERE`, `ORDER BY`, `LIMIT`) over a JSONL or CSV artifact. |
+| `aggregate_artifact` | `GROUP BY` + `COUNT(*) DESC` aggregation on any artifact column. |
+| `query_timeline` | Queries `high_signal_timeline.jsonl` (or CSV timeline fallback) by time range, keyword, or source. |
+| `search_ioc` | Case-insensitive regex/substring search (including Windows paths) across artifacts. |
 
 ---
 
-## Structure du projet
+## Project Structure
 
 ```text
 .
-├── agent_runner.py                 # Boucle d'exécution tool-calling (spécialistes & chat)
-├── agents.py                       # Orchestrateur multi-agent en 3 étapes
-├── cli.py                          # CLI autonome + découverte et résolution des partages
-├── dfir_tools.py                   # Boîte à outils analytique DuckDB / JSONL / CSV (lecture seule)
-├── llm_client.py                   # Client HTTP OpenAI-compatible zéro dépendance (avec retries)
-├── mcp_server.py                   # Routeur d'outils & serveur MCP JSON-RPC 2.0 (stdio / HTTP) + OpenAPI
-├── server.py                       # Serveur HTTP standalone (Web UI, OpenAI API, MCP/OpenAPI)
-├── tasks.py                        # Tâches Celery (ai.analyze_machine, ai.chat_machine)
+├── agent_runner.py                 # Tool-calling execution loop (specialists & interactive chat)
+├── agents.py                       # 3-stage multi-agent DFIR orchestrator
+├── cli.py                          # Standalone CLI + share discovery and target resolution
+├── dfir_tools.py                   # Read-only DuckDB / JSONL / CSV analytical toolbox
+├── llm_client.py                   # Zero-dependency OpenAI-compatible HTTP client (with retries)
+├── mcp_server.py                   # Tool router & MCP JSON-RPC 2.0 server (stdio / HTTP) + OpenAPI
+├── server.py                       # Standalone HTTP server (Web UI, OpenAI API, MCP/OpenAPI)
+├── tasks.py                        # Celery tasks (ai.analyze_machine, ai.chat_machine)
 ├── static/
-│   └── index.html                  # Interface Web autonome (chat + génération/téléchargement de rapport)
+│   └── index.html                  # Standalone Web UI (chat + report generation/download)
 ├── tests/
-│   └── test_aiengine.py            # Suite de tests unitaires (stdlib unittest)
-├── Dockerfile                      # Image Python 3.11-slim
-├── docker-compose.standalone.yml   # Déploiement Docker (ai_server, ai_worker, ai_cli)
-├── requirements.txt                # Dépendances Python (celery, redis, duckdb)
-└── .env.example                    # Modèle de configuration d'environnement
+│   └── test_aiengine.py            # Unit test suite (stdlib unittest)
+├── Dockerfile                      # Python 3.11-slim image
+├── docker-compose.standalone.yml   # Docker Compose setup (ai_server, ai_worker, ai_cli)
+├── requirements.txt                # Python dependencies (celery, redis, duckdb)
+└── .env.example                    # Environment variable template
 ```
 
 ---
 
-## Sécurité et garde-fous
+## Security & Guardrails
 
-- **Requêtes SQL strictement en lecture seule** : `_validate_where` bloque toute instruction d'écriture, point-virgule, commentaire SQL, `UNION`, `ATTACH`, `COPY`, `PRAGMA` ou fonction d'accès fichier DuckDB (`read_csv`, `read_json`, `glob`, etc.) en dehors des chaînes littérales entre guillemets simples.
-- **Confinement des chemins** : les endpoints HTTP (`server.py`) et le worker Celery (`tasks.py`) interdisent toute sortie hors du répertoire `SHARE_PATH` configuré ; `_resolve_safe_file` empêche toute traversée de répertoire sur les noms d'artefacts.
-- **Authentification optionnelle** : définir `AI_SERVER_API_KEY` active la vérification par jeton `Bearer` (comparaison en temps constant via `hmac.compare_digest`) sur toutes les routes protégées.
+- **Strictly Read-Only SQL**: `_validate_where` blocks write statements, semicolons, SQL comments, `UNION`, `ATTACH`, `COPY`, `PRAGMA`, and DuckDB file-access functions (`read_csv`, `read_json`, `glob`, etc.) outside single-quoted string literals.
+- **Path Confinement**: HTTP endpoints (`server.py`) and Celery tasks (`tasks.py`) enforce containment within the configured `SHARE_PATH`; `_resolve_safe_file` prevents path traversal on artifact filenames.
+- **Optional Bearer Authentication**: Setting `AI_SERVER_API_KEY` enables constant-time `Bearer` token verification (`hmac.compare_digest`) across protected HTTP routes.
 
 ---
 
 ## Tests
 
-La suite de tests fonctionne avec la bibliothèque standard Python (avec ou sans `duckdb` installé) :
+The unit test suite runs with the Python standard library (with or without `duckdb` installed):
 
 ```bash
 python3 -m unittest discover -s tests -v
